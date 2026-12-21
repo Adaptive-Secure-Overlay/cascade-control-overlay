@@ -64,6 +64,8 @@ fn build_ikev2(
     }
 }
 
+static TEST_PORT_BIND_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 fn pick_free_udp_ports(count: usize) -> Vec<u16> {
     let mut sockets = Vec::with_capacity(count);
     let mut ports = Vec::with_capacity(count);
@@ -137,6 +139,7 @@ async fn start_cascade_cluster(
     let root_path = dir.path().join("root.json");
     fs::write(&root_path, build_trust_root_bytes(&signers).unwrap()).unwrap();
 
+    let _bind_guard = TEST_PORT_BIND_LOCK.lock().await;
     let ports = pick_free_udp_ports(names.len());
     let mut signing = BTreeMap::new();
     let mut encryption = BTreeMap::new();
@@ -217,6 +220,7 @@ async fn start_cascade_cluster(
         *slot.lock().unwrap() = Some(handle.clone());
         handles.insert(name.clone(), handle);
     }
+    drop(_bind_guard);
 
     // Give proactive MGMT preconnect a brief moment
     tokio::time::sleep(Duration::from_millis(250)).await;
@@ -426,6 +430,7 @@ async fn compact_cascade_four_frags_and_hop_retry_recovers_from_dropped_udp_frag
     fs::write(&root_path, build_trust_root_bytes(&signers).unwrap()).unwrap();
 
     // 4 node overlay ports + 1 lossy proxy port sitting in front of X2
+    let _bind_guard = TEST_PORT_BIND_LOCK.lock().await;
     let ports = pick_free_udp_ports(5);
     let proxy_addr = SocketAddr::from(([127, 0, 0, 1], ports[4]));
     let real_x2_addr = SocketAddr::from(([127, 0, 0, 1], ports[2]));
@@ -548,6 +553,7 @@ async fn compact_cascade_four_frags_and_hop_retry_recovers_from_dropped_udp_frag
         }
         handles.insert(name.clone(), handle);
     }
+    drop(_bind_guard);
 
     // Warm up MGMT sessions (including X1 <-> proxy <-> X2)
     handles["X1"].ensure_session("X2").await.unwrap();
@@ -623,6 +629,7 @@ async fn relay_restart_auto_recovers_mgmt_session_and_resumes_cascade_without_re
     let root_path = dir.path().join("root.json");
     fs::write(&root_path, build_trust_root_bytes(&signers).unwrap()).unwrap();
 
+    let _bind_guard = TEST_PORT_BIND_LOCK.lock().await;
     let ports = pick_free_udp_ports(names.len());
     let mut signing = BTreeMap::new();
     let mut encryption = BTreeMap::new();
@@ -714,6 +721,7 @@ async fn relay_restart_auto_recovers_mgmt_session_and_resumes_cascade_without_re
         }
         handles.insert(name.clone(), handle);
     }
+    drop(_bind_guard);
 
     tokio::time::sleep(Duration::from_millis(250)).await;
 

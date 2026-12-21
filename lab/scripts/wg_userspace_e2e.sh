@@ -134,7 +134,7 @@ attach_node B  192.0.2.13
 
 echo "[3/7] Starting provider-plane tcpdump on cco-wg-isp/cco-wg-br0..."
 PCAP_FILE="$WORKDIR/wg_provider.pcap"
-ip netns exec cco-wg-isp tcpdump -i cco-wg-br0 -U -w "$PCAP_FILE" >/dev/null 2>"$WORKDIR/logs/tcpdump.log" &
+ip netns exec cco-wg-isp tcpdump -i cco-wg-br0 -B 4096 -U -w "$PCAP_FILE" >/dev/null 2>"$WORKDIR/logs/tcpdump.log" &
 TCPDUMP_PID=$!
 PIDS+=("$TCPDUMP_PID")
 sleep 0.5
@@ -227,16 +227,16 @@ for pair in "A:198.51.100.10/24" "B:198.51.100.13/24"; do
   ip netns exec "cco-wg-${node}" ip link set cco0 mtu 1420 up
 done
 
-echo "[6/7] Waiting for overlay WireGuard handshake and running 5 ICMP probes through direct Type 4..."
+echo "[6/7] Waiting for overlay WireGuard handshake and running 8 ICMP probes through direct Type 4..."
 for _ in $(seq 1 50); do
   if [[ -f "$WORKDIR/stats-A.json" ]] && grep -q '"connected_direct_data"' "$WORKDIR/stats-A.json" 2>/dev/null; then
     break
   fi
   sleep 0.2
 done
-ip netns exec cco-wg-A ping -c 5 -i 0.2 -W 2 198.51.100.13
+ip netns exec cco-wg-A ping -c 8 -i 0.2 -W 2 198.51.100.13
 
-sleep 0.6
+sleep 1.0
 kill -INT "$TCPDUMP_PID" 2>/dev/null || true
 wait "$TCPDUMP_PID" 2>/dev/null || true
 
